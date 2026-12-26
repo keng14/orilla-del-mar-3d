@@ -1,0 +1,4 @@
+*.blend1
+previous_blender_session.blend
+__pycache__/
+.claude/
