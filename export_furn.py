@@ -153,8 +153,11 @@ bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, .265)); mt = bpy.context
 bpy.ops.mesh.primitive_grid_add(x_subdivisions=72, y_subdivisions=54, size=1, location=(0, -.30, .60)); cl = bpy.context.object; cl.scale = (W + .52, 1.62, 1); bpy.ops.object.transform_apply(scale=True)
 for v in cl.data.vertices: v.co.z += .035 * noise.noise(Vector((v.co.x * 2.6, v.co.y * 2.6, 1.3))) + .02 * noise.noise(Vector((v.co.x * 6, v.co.y * 5, 4))); v.co.x *= .955 + .01 * noise.noise(Vector((v.co.y * 5, 2, 0)))
 m = cl.modifiers.new('cl', 'CLOTH'); S = m.settings; S.quality = 8; S.mass = .35; S.tension_stiffness = 14; S.compression_stiffness = 14; S.bending_stiffness = .35; S.shrink_min = -.05; m.collision_settings.distance_min = .012; m.collision_settings.use_self_collision = False; m.point_cache.frame_end = 70
-for f in range(1, 71): sc.frame_set(f)
-e = cl.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); vs = [v.co.copy() for v in e.vertices]; nr = [v.normal.copy() for v in e.vertices]; fs = [list(q.vertices) for q in e.polygons]; print('FURN cloth z', round(min(v.z for v in vs), 3), round(max(v.z for v in vs), 3), 'y', round(min(v.y for v in vs), 2), round(max(v.y for v in vs), 2))
+CACHE = os.path.join(HERE, '__pycache__', 'bed_cloth.npz')      # the simulated cloth is kept, because it takes most of the time; delete the file to run it again
+if not os.path.exists(CACHE):
+  for f in range(1, 71): sc.frame_set(f)
+  e = cl.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); os.makedirs(os.path.dirname(CACHE), exist_ok=True); np.savez(CACHE, v=np.array([v.co[:] for v in e.vertices]), n=np.array([v.normal[:] for v in e.vertices]), f=np.array([list(q.vertices) for q in e.polygons]))
+q = np.load(CACHE); vs = [Vector(v) for v in q['v'].tolist()]; nr = [Vector(v) for v in q['n'].tolist()]; fs = q['f'].tolist(); print('FURN cloth z', round(min(v.z for v in vs), 3), round(max(v.z for v in vs), 3), 'y', round(min(v.y for v in vs), 2), round(max(v.y for v in vs), 2))
 if nr[len(nr) // 2].z < 0: nr = [-n for n in nr]; fs = [q[::-1] for q in fs]
 puff = lambda v: .022 + .012 * noise.noise(Vector((v.x * 3, v.y * 3, 9)))
 def sheet(sel, lift, col, rim):
@@ -196,6 +199,70 @@ p = P(); p.lathe([(0, 0), (.06, 0), (.065, .01), (.13, .05), (.165, .085), (.160
 for i in range(7): a = i * 2.4; r = .07 * (i > 0); c = [(.55, .20, .02), (.50, .33, .04), (.22, .30, .05)][i % 3]; p.lathe([(.001, -.036), (.022, -.030), (.036, -.008), (.036, .010), (.022, .031), (.001, .035)], 'cer', c, (r * math.cos(a), r * math.sin(a), .07 + .035 * (i == 0)), 1, 1, 14)
 finish('bowl', p, .33, .33)
 p = P(); p.lathe([(0, .004), (.08, .004), (.135, .016), (.133, .020), (.08, .009), (0, .009)], 'cer', (.80, .78, .74)); p.lathe([(0, .011), (.06, .011), (.098, .022), (.096, .026), (.06, .016), (0, .016)], 'cer', (.30, .33, .32)); p.soft((-.20, 0, .008), (.09, .22, .012), .005, 'fab', LINEN, 3); finish('plate', p, .3, .3)
+
+# ---- appliances: two-door fridge, front-loading washer
+GREY, DARK = (.50, .50, .49), (.022, .022, .024)
+p = P(); W, D = .70, .66
+p.hard((0, .03, .90), (W - .01, D - .10, 1.70), 'steel', (.20, .20, .20), .004)
+for z, h in ((.55, .98), (1.42, .72)): p.soft((0, -D / 2 + .035, z), (W, .062, h), .012, 'steel', GREY, 4)
+for z, h in ((.72, .52), (1.30, .36)):
+    x = W / 2 - .06; p.tube([(x, -D / 2 - .035, z - h / 2), (x, -D / 2 - .035, z + h / 2)], .010, 'metal', STEEL, 12)
+    for q in (-1, 1): p.tube([(x, -D / 2 + .01, z + q * (h / 2 - .04)), (x, -D / 2 - .035, z + q * (h / 2 - .04))], .007, 'metal', STEEL, 8, 2)
+p.hard((0, 0, .03), (W - .06, D - .12, .05), 'cer', DARK, .003); p.hard((-.17, -D / 2 + .002, 1.62), (.10, .004, .022), 'cer', DARK, .001); finish('fridge', p, W, D)
+p = P(); W, D = .60, .60
+p.soft((0, .01, .44), (W, D - .03, .84), .014, 'cer', (.80, .80, .79), 3); p.hard((0, -D / 2 + .022, .795), (W - .02, .012, .10), 'cer', (.70, .70, .70), .003)
+rg = lambda r, y, R, mat, col, n=44: p.tube([(r * math.cos(2 * math.pi * i / n), y, .43 + r * math.sin(2 * math.pi * i / n)) for i in range(n + 1)], R, mat, col, 10, 1)
+rg(.205, -D / 2 + .018, .022, 'metal', STEEL); rg(.172, -D / 2 + .008, .020, 'cer', DARK)
+v = [(0, -D / 2 - .012, .43)]; f = []; n = 40       # bulged dark glass
+for k, (r, y) in enumerate(((.07, -.010), (.12, -.002), (.165, .014))): v += [(r * math.cos(2 * math.pi * i / n), -D / 2 + y, .43 + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+f = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [[1 + k * n + i, 1 + (k + 1) * n + i, 1 + (k + 1) * n + (i + 1) % n, 1 + k * n + (i + 1) % n] for k in range(2) for i in range(n)]; p.add(v, f, 'cer', (.03, .034, .04))
+p.hard((-.20, -D / 2 + .014, .795), (.16, .008, .07), 'cer', (.62, .62, .62), .002); p.tube([(.02, -D / 2 + .02, .795), (.02, -D / 2 - .012, .795)], [.030, .027], 'metal', STEEL, 24, 2); p.hard((.18, -D / 2 + .014, .795), (.15, .006, .045), 'cer', DARK, .002); p.hard((-.21, -D / 2 + .012, .08), (.10, .006, .07), 'cer', (.66, .66, .66), .002); finish('wash', p, W, D)
+
+# ---- fiddle-leaf fig in a ribbed pot
+def leaf(p, base, yaw, tilt, L, Wd, col, droop):
+    n, m = 7, 4; v, f = [], []; M = rz(yaw) @ ry(-tilt)
+    for i in range(n + 1):
+        t = i / n; w = Wd * (math.sin(math.pi * min(1, t ** .85 * .97 + .02)) ** .7) * (.62 + .45 * t); z = -droop * L * t * t
+        for j in range(m + 1): u = 2 * j / m - 1; v.append(Vector(base) + M @ Vector((L * t, w * u / 2, z + .16 * w * u * u + .010 * math.sin(t * 17 + u * 2) * abs(u))))
+    q = len(v); no = M @ Vector((0, 0, 1)); v += [x - no * .0016 for x in v]
+    for i in range(n):
+        for j in range(m): a = i * (m + 1) + j; f += [[a, a + m + 1, a + m + 2, a + 1], [q + a, q + a + 1, q + a + m + 2, q + a + m + 1]]
+    p.add(v, f, 'leaf', col)
+p = P(); R = random.Random(5); pr = [(0, 0), (.115, 0), (.125, .01), (.160, .20), (.170, .335), (.170, .35), (.158, .35), (.155, .31), (0, .31)]; p.lathe(pr, 'cer', (.62, .58, .52), (0, 0, 0), 1, 1, 40); p.lathe([(0, .318), (.150, .318)], 'fab', (.07, .05, .035), (0, 0, 0), 1, 1, 24)
+for s_, (dx, dy, H) in enumerate(((.05, .02, 1.42), (-.05, .03, 1.16), (.0, -.06, .92))):
+    pt = [(dx * (.4 + 1.6 * k / 6) + .02 * math.sin(k + s_), dy * (.4 + 1.6 * k / 6) + .02 * math.cos(k * 1.3 + s_), .31 + (H - .31) * k / 6) for k in range(7)]; p.tube(pt, [.013, .012, .011, .010, .008, .006, .004], 'wood', (.20, .15, .10), 8)
+    nl = 15 - s_ * 3
+    for i in range(nl):
+        t = .30 + .70 * i / (nl - 1); k = t * 6; a = min(5, int(k)); b = Vector(pt[a]).lerp(Vector(pt[a + 1]), k - a); g_ = R.uniform(.75, 1.2); young = t > .86
+        leaf(p, b, i * 2.4 + s_, R.uniform(.25, .6) + (.7 if young else 0), R.uniform(.20, .27) * (.75 if young else 1), R.uniform(.13, .175) * (.7 if young else 1), (.065 * g_, .145 * g_, .034 * g_) if not young else (.12, .23, .05), R.uniform(.25, .6))
+finish('plant', p, .43, .43, 24)
+
+# ---- desk with a laptop and lamp; books and a vase for the media console
+p = P(); W, D = 1.40, .60
+p.soft((0, 0, .735), (W, D, .032), .006, 'wood', OAK, 3); p.hard((W / 2 - .22, .02, .655), (.40, D - .08, .12), 'wood', OAK, .004); p.hard((W / 2 - .22, -D / 2 + .055, .655), (.12, .010, .012), 'metal', BRASS, .002)
+for a in (-1, 1):
+    for b in (-1, 1): p.tube([(a * (W / 2 - .07), b * (D / 2 - .07), .72), (a * (W / 2 - .04), b * (D / 2 - .04), 0)], [.017, .012], 'metal', BLACK, 10)
+p.hard((-.05, -.06, .759), (.32, .22, .014), 'steel', GREY, .004); p.hard((-.05, -.04, .7675), (.28, .11, .003), 'cer', DARK, .001); M = rx(-.28); p.hard((-.05, .085, .865), (.32, .010, .21), 'steel', GREY, .003, M); p.hard((-.05, .0785, .866), (.305, .003, .195), 'cer', (.012, .014, .018), .001, M)
+p.lathe([(0, .752), (.075, .752), (.075, .764), (.012, .77)], 'metal', BLACK, (-.52, .12, 0), 1, 1, 28); p.tube([(-.52, .12, .765), (-.52, .13, 1.06), (-.50, .11, 1.12), (-.42, .03, 1.14)], .007, 'metal', BRASS, 10); p.lathe([(.022, 1.16), (.06, 1.10), (.066, 1.085), (.060, 1.086), (.02, 1.14)], 'metal', BLACK, (-.41, .02, 0), 1, 1, 24); p.lathe([(0, 1.09), (.045, 1.09)], 'lamp', (1, .85, .6), (-.41, .02, 0), 1, 1, 16)
+p.lathe([(0, .752), (.034, .752), (.037, .84), (.033, .84), (.031, .765), (0, .765)], 'cer', WHITE, (.22, -.08, 0), 1, 1, 24); finish('desk', p, W, D)
+p = P(); x = -.16
+for i, (h, t, c) in enumerate(((.23, .030, (.55, .50, .42)), (.21, .022, (.12, .18, .20)), (.24, .034, (.70, .67, .60)), (.20, .026, (.36, .17, .10)), (.225, .02, (.30, .28, .24)))): p.hard((x + t / 2, .01, h / 2), (t - .002, .15, h), 'cer', c, .003); x += t
+p.lathe([(0, 0), (.035, 0), (.062, .05), (.066, .10), (.045, .16), (.020, .20), (.020, .235), (.026, .245), (.018, .243), (.014, .2)], 'cer', (.66, .62, .55), (.12, 0, 0), 1, 1, 30); finish('decor', p, .36, .16)
+
+# ---- outdoor air-conditioning unit for the roof
+p = P(); W, D, H = .95, .75, 1.30
+def slat(c, z, M): p.add([Vector(c) + M @ Vector((a * z[0] / 2, b * z[1] / 2, h * z[2] / 2)) for h in (-1, 1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], 'cer', (.55, .55, .53), False)
+p.hard((0, 0, .06), (W - .04, D - .04, .10), 'cer', (.10, .10, .10), .004); p.soft((0, 0, .68), (W - .05, D - .05, 1.14), .01, 'cer', (.10, .11, .11), 2)
+for a in (-1, 1):
+    for b in (-1, 1): p.hard((a * (W / 2 - .03), b * (D / 2 - .03), .68), (.06, .06, 1.18), 'cer', (.62, .62, .59), .004)
+for z in (.13, 1.24): p.hard((0, 0, z), (W, D, .08), 'cer', (.62, .62, .59), .004)
+for i in range(17):
+    z = .20 + i * .06
+    for b in (-1, 1): slat((0, b * (D / 2 - .016), z), (W - .10, .012, .032), rx(b * .5)); slat((b * (W / 2 - .016), 0, z), (.012, D - .10, .032), ry(-b * .5))
+p.lathe([(.27, 1.28), (.33, 1.28), (.33, 1.40), (.315, 1.41), (.30, 1.40), (.29, 1.30)], 'cer', (.60, .60, .57), (0, 0, 0), 1, 1, 32); p.lathe([(0, 1.285), (.30, 1.285)], 'cer', (.02, .02, .02), (0, 0, 0), 1, 1, 32)
+for r in (.06, .12, .18, .24, .30): p.tube([(r * math.cos(2 * math.pi * i / 28), r * math.sin(2 * math.pi * i / 28), 1.405) for i in range(29)], .004, 'metal', (.3, .3, .3), 5, 1)
+for i in range(4): a = i * math.pi / 4; p.tube([(-.31 * math.cos(a), -.31 * math.sin(a), 1.402), (.31 * math.cos(a), .31 * math.sin(a), 1.402)], .004, 'metal', (.3, .3, .3), 5, 1)
+finish('cond', p, W, D, 16)
 
 data = b''.join(buf); O = os.path.join(HERE, 'orilla', 'model'); open(os.path.join(O, 'furn-mesh.json'), 'w', newline='\n').write('[\n' + ',\n'.join('"' + base64.b64encode(data[i:i + 49152]).decode() + '"' for i in range(0, len(data), 49152)) + '\n]\n'); json.dump(dict(meshes=meta), open(os.path.join(O, 'furn.json'), 'w'), separators=(',', ':'))
 print('FURN MB', round(len(data) / 1e6, 2), 'meshes', len(meta), round(time.time() - T0), 's')
