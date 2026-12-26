@@ -1,12 +1,16 @@
-"""builds orilla/index.html (trial copy) from index_original.html; the original file is only read"""
-import json,os
+"""builds the page from index_original.html (only read): orilla/index.html is the trial copy, and with --live orilla/index_live.html is the one for the real site (own title, no old/new button).
+The meshes go out as model/*-mesh.json (base64 lines): plain .bin files are not served to visitors on a public link."""
+import json,os,sys,base64
+LIVE='--live' in sys.argv
 H=os.path.dirname(os.path.abspath(__file__)); t=open(os.path.join(H,'orilla','index_original.html'),encoding='utf-8',newline='').read(); lay=json.load(open(os.path.join(H,'orilla_layout.json')))
 def r(a,b):
     global t
     assert t.count(a)==1,(t.count(a),a[:70]); t=t.replace(a,b)
-r('<title>Orilla del Mar</title>','<title>Orilla del Mar (ทดลองตึกใหม่)</title>')
-r("const CACHE='orilla-1',FILES=['./',","const CACHE='orilla-1',FILES=['./','model/condo.json','model/condo.bin',")
-r('<button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof"','<button id="swap" hidden></button><button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof"')
+for k in('condo','kit'):
+    d=open(os.path.join(H,'orilla','model',k+'.bin'),'rb').read(); open(os.path.join(H,'orilla','model',k+'-mesh.json'),'w',newline='\n').write('[\n'+',\n'.join('"'+base64.b64encode(d[i:i+49152]).decode()+'"' for i in range(0,len(d),49152))+'\n]\n')
+r('<title>Orilla del Mar</title>','<title>'+('Orilla del Mar' if LIVE else 'Orilla del Mar (ทดลองตึกใหม่)')+'</title>\n<meta name="claude:search" content="3D showroom for the Orilla del Mar beachfront residences. Turn the building around, choose a floor and a unit, read the floor plans, look at pictures, change the time of day and walk through the lobby and the roof. Condo and apartment viewer in Thai, English, Chinese and Russian.">')
+r("const CACHE='orilla-1',FILES=['./',","const CACHE='orilla-1',FILES=['./','model/condo.json','model/condo-mesh.json',")
+if not LIVE: r('<button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof"','<button id="swap" hidden></button><button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof"')
 # roof walk of the new tower: colliders come from the model itself
 solid=[q for q in lay['solid'] if not(q[2]<436 or q[0]>2140 or q[3]<440 or q[1]>1160)]
 # furniture footprints for contact shadows: touching pieces become one
@@ -22,7 +26,7 @@ rof=dict(open=True,poly=[[372,440],[2205,440],[2205,1172],[372,1172]],pick=[372,
 r("const P02={poly:","/* roof of the new tower, in the same plan pixels; solids are read off the model */\nconst ROF2="+json.dumps(rof,separators=(',',':')).replace('"open":true','"open":true')+";\nconst P02={poly:")
 r("noBal(PG),LOB,ROF})","noBal(PG),LOB,ROF,ROF2})")
 r("railM.opacity=show?.66:.2;","railM.opacity=show?.66:tower.on?0:.2;")
-r("const pick=inst(sc,BOX,M('#fff')","""/* new tower (the lounge and lobby carry their own warm room light inside the material, so no extra lamps are needed): model/condo.bin holds the building, the planting uses the page's own leaves. The old tower stays until the file has arrived, and for good if it never does */
+r("const pick=inst(sc,BOX,M('#fff')","""/* new tower (the lounge and lobby carry their own warm room light inside the material, so no extra lamps are needed): model/condo-mesh.json holds the building, the planting uses the page's own leaves. The old tower stays until the file has arrived, and for good if it never does */
 const oldT=new THREE.Group,newT=new THREE.Group,tower={on:false,ready:false};[...condo.children].forEach(m=>m!==railI&&oldT.add(m));newT.visible=false;condo.add(oldT,newT);
 {const keep=sd,a=[cards.length,trunks.length,fronds.length];sd=11;const PL="""+json.dumps(lay['plants'],separators=(',',':'))+""";
  for(const [k,x,y,z] of PL){if(k==='Shrub_Green')clump(x,y+.3,z,.62,.34,9,.62);else if(k==='Shrub_White')clump(x,y+.26,z,.6,.3,8,.55);else if(k==='FanPalm_A')palm(x,z,z>4?3.4:3,y);else if(k==='RoofTree')tree(x,z,.8,y);else{for(let i=0;i<11;i++)fronds.push([x,y+.35,z,.8,.6+(i%4)*.25,.75+(i%3)*.14,i*2.4,-.95+(i%5)*.17])}}
@@ -35,9 +39,10 @@ const NM={plaster:vc('stucco',.3,{roughness:.8}),wood:vc('wood',.9,{roughness:.7
  gloss:vc('',0,{roughness:.2}),metal:vc('',0,{roughness:.42,metalness:.55}),matte:vc('',0),lamp:ledM,glow:ledM,rail:clear,glass:clear,lob:clear,pane:(()=>{const m=deepGlass(2.75,1.5,3.7,3.1),old=m.onBeforeCompile,sw=(s,a,b)=>{if(!s.includes(a))console.warn('glass',a);return s.replace(a,b)};m.onBeforeCompile=h=>{old(h);let f=h.fragmentShader;f=sw(f,'.35+.65*step(.22,r2)','r2<.26?.07:.4+.6*r3');f=sw(f,'mix(vec3(1.,.82,.58),vec3(1.,.9,.74),r1)','mix(vec3(1.,.74,.47),vec3(1.,.89,.72),r1)');f=sw(f,'(.42+.4*lamp)','(.12+.68*lamp)');f=sw(f,'(.05+.62*fr)','(.17+.8*fr)');h.fragmentShader=f};m.customProgramCacheKey=()=>'deepN';GL.push(m);return m})()};NM.matte.side=NM.fabric.side=2;NM.wood.color.setRGB(.98,1.02,.96);NM.planks.color.setRGB(1.5,1.32,1.12);NM.floor.color.setRGB(1,.93,.82);NM.plaster.color.setRGB(.74,.735,.72);{const m=NM.plaster,old=m.onBeforeCompile;m.onBeforeCompile=(h,g)=>{old.call(m,h,g);h.fragmentShader=h.fragmentShader.replace('#include <emissivemap_fragment>','{vec3 wn=normalize(cross(dFdx(vQ),dFdy(vQ)));float a=vQ.x+vQ.z,st=.5+.5*sin(a*5.1+sin(a*1.7)*3.)*sin(a*2.3+1.);diffuseColor.rgb*=mix(1.,.9,st*(1.-abs(wn.y))*smoothstep(.2,1.,fract((vQ.y-4.6)/3.1)));float tp=step(.8,wn.y)*step(35.2,vQ.y);vec2 jt=abs(fract(vQ.xz/2.4)-.5);diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.79,.77)*(1.-.16*step(.492,max(jt.x,jt.y))),tp);}\\n#include <emissivemap_fragment>')};m.customProgramCacheKey=()=>'ntpl'}
 leafM.color.set('#c3cfae');frondM.color.set('#c0d2b4');
 const setTower=on=>{tower.on=on;oldT.visible=!on;newT.visible=on;L.ROF=on?L.ROF2:tower.rof;swapLabel();paint();shade()};
-globalThis.swapLabel=()=>{if(!tower.ready)return;const b=$('#swap'),on=tower.on;b.hidden=false;b.textContent=S.lang==='th'?(on?'ดูตึกเดิม':'ดูตึกใหม่'):on?'Old tower':'New tower'};
-tower.rof=L.ROF;$('#swap').onclick=()=>{if(!S.walk)setTower(!tower.on)};
-tower.load=Promise.all([fetch('model/condo.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))),fetch('model/condo.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject(Error(r.status)))]).then(([j,b])=>{const pad=n=>n+3&~3;
+globalThis.swapLabel=()=>{const b=$('#swap');if(!tower.ready||!b)return;const on=tower.on;b.hidden=false;b.textContent=S.lang==='th'?(on?'ดูตึกเดิม':'ดูตึกใหม่'):on?'Old tower':'New tower'};
+tower.rof=L.ROF;if($('#swap'))$('#swap').onclick=()=>{if(!S.walk)setTower(!tower.on)};
+const mesh=f=>fetch(f).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(l=>{const p=l.map(atob),u=new Uint8Array(p.reduce((n,s)=>n+s.length,0));let k=0;for(const s of p)for(let i=0;i<s.length;i++)u[k++]=s.charCodeAt(i);return u.buffer});
+tower.load=Promise.all([fetch('model/condo.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))),mesh('model/condo-mesh.json')]).then(([j,b])=>{const pad=n=>n+3&~3;
  for(const m of j.meshes){const n=m.nv,g=new THREE.BufferGeometry;let at=m.at;const q=new Uint16Array(b,at,n*3);at+=pad(n*6);const nr=new Int8Array(b,at,n*3);at+=pad(n*3);const cl=new Uint8Array(b,at,n*3);at+=pad(n*3);const lx=new Uint8Array(b,at,n);at+=pad(n);
   const P=new Float32Array(n*3),N=new Float32Array(n*3),K=new Float32Array(n*3);for(let i=0;i<n*3;i++){P[i]=m.lo[i%3]+q[i]/65535*m.sp[i%3];N[i]=nr[i]/127;K[i]=(cl[i]/255)**2}
   for(const [k,a,s] of[['position',P,3],['normal',N,3],['color',K,3],['lax',Float32Array.from(lx),1]])g.setAttribute(k,new THREE.BufferAttribute(a,s));g.setIndex(new THREE.BufferAttribute(new Uint32Array(b,at,m.nt*3),1));
@@ -52,7 +57,7 @@ r("o*=1.5*F.z*F.x/z;o=clamp(o,-9.,9.)/Q;","o*=1.5*F.z*F.x/z;o2*=1.5*F.z*F.x/z;o=
 r("LAWN=TM('grass','#93a35a'","LAWN=TM('grass','#66794a'")
 r("sheet(TM('grass','#a3ae68'","sheet(TM('grass','#6f7f54'")
 # ---- people, cars and neighbouring buildings from Blender (model/kit.*); the page's own ones stay as the fallback and for the old tower
-r("'model/condo.bin',","'model/condo.bin','model/kit.json','model/kit.bin',")
+r("'model/condo-mesh.json',","'model/condo-mesh.json','model/kit.json','model/kit-mesh.json',")
 r("q=inst(site,BOX,cityM,bend(all),true),p=['#f1ece3','#e2e0db','#eadfce','#dfe2e4','#f4efe6'];all.forEach((_,i)=>q.setColorAt(i,C(p[i%5])));",
   "p=['#f1ece3','#e2e0db','#eadfce','#dfe2e4','#f4efe6'],isN=(t,i)=>i>=town.length||Math.hypot(t[0],t[2])<165,qs=[0,1].map(k=>{const ix=all.map((_,i)=>i).filter(i=>isN(all[i],i)==!!k),q=inst(site,BOX,cityM,bend(ix.map(i=>all[i])),true);ix.forEach((i,j)=>q.setColorAt(j,C(p[i%5])));return q});KIT.old.push(qs[1]);KIT.near=bend(town.filter(isN));KIT.villas=bend(hs.map(([s,o,w])=>[s,0,o,w,6.4,9]));")
 r("inst(site,BOX,TM('grit','#b9b4aa',.9,.4),bend(town.flatMap(t=>","for(const k of[0,1])KIT.roof(k,inst(site,BOX,TM('grit','#b9b4aa',.9,.4),bend(town.filter((t,i)=>isN(t,i)==!!k).flatMap(t=>")
@@ -76,7 +81,7 @@ void walk(inout vec3 p,inout vec3 n){vec4 w=rig*255.;float L=(w.x-128.)/127.,A=(
  const cars=mvd=>{const [p,t]=carMat(false),l=new THREE.MeshStandardMaterial({color:'#fff',vertexColors:true,roughness:.12,emissive:'#fff',emissiveIntensity:.0});p.roughness=.2;p.metalness=.3;t.roughness=.22;t.metalness=.25;const a={paint:p,trim:t,lamp:l};if(mvd)for(const k in a)a[k]=mv(a[k]);return a};
  const wallM=TX3(new THREE.MeshStandardMaterial({color:'#fff',vertexColors:true,roughness:.88}),'stucco',.22);
  const winM=(()=>{const m=new THREE.MeshStandardMaterial({color:'#fff',vertexColors:true,roughness:.08,envMapIntensity:1.1});m.onBeforeCompile=h=>{h.uniforms.uGl=PU.uGlow;h.uniforms.uDy=PU.uDay;h.vertexShader='attribute float lax;flat varying float vR;\\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\nvR=fract(sin(lax*12.9898'+'\\n#ifdef USE_INSTANCING\\n+instanceMatrix[3].x*.37+instanceMatrix[3].z*.71\\n#endif\\n)*43758.5453);');h.fragmentShader='flat varying float vR;uniform float uGl,uDy;\\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\\ndiffuseColor.rgb=mix(diffuseColor.rgb*1.4,vec3(.42,.39,.34),step(.7,vR)*.8);').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\\ntotalEmissiveRadiance+=mix(vec3(1.,.7,.38),vec3(1.,.86,.64),fract(vR*7.))*step(.52,fract(vR*13.))*uGl*(.3+.4*fract(vR*31.));')};m.customProgramCacheKey=()=>'winN';return m})();
- KIT.load=Promise.all([fetch('model/kit.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))),fetch('model/kit.bin').then(r=>r.ok?r.arrayBuffer():Promise.reject(Error(r.status)))]).then(([j,b])=>{const pad=n=>n+3&~3,G={};
+ KIT.load=Promise.all([fetch('model/kit.json').then(r=>r.ok?r.json():Promise.reject(Error(r.status))),mesh('model/kit-mesh.json')]).then(([j,b])=>{const pad=n=>n+3&~3,G={};
   for(const m of j.meshes){const n=m.nv,g=new THREE.BufferGeometry;let at=m.at;const q=new Uint16Array(b,at,n*3);at+=pad(n*6);const nr=new Int8Array(b,at,n*3);at+=pad(n*3);const cl=new Uint8Array(b,at,n*3);at+=pad(n*3);const lx=new Uint8Array(b,at,n);at+=pad(n);const ix=new Uint32Array(b,at,m.nt*3);at+=m.nt*12;
    const P=new Float32Array(n*3),K=new Float32Array(n*3);for(let i=0;i<n*3;i++){P[i]=m.lo[i%3]+q[i]/65535*m.sp[i%3];K[i]=(cl[i]/255)**2}
    g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(nr,v=>v/127),3));g.setAttribute('color',new THREE.BufferAttribute(K,3));g.setAttribute('lax',new THREE.BufferAttribute(Float32Array.from(lx),1));if(m.rig)g.setAttribute('rig',new THREE.BufferAttribute(new Uint8Array(b,at,n*4),4,true));g.setIndex(new THREE.BufferAttribute(ix,1));(G[m.name]??={})[m.mat]=g;if(m.dim)G[m.name].dim=m.dim}
@@ -97,4 +102,4 @@ void walk(inout vec3 p,inout vec3 n){vec4 w=rig*255.;float L=(w.x-128.)/127.,A=(
   KIT.set=on=>{KIT.on=on;for(const q of KIT.now)q.visible=on;for(const q of KIT.old)if(q)q.visible=!on||small&&q.parent===site&&KIT.oldCity.has(q);traffic.run(0);walkers.run(0);shade()};KIT.oldCity=new Set(KIT.old.filter(q=>q&&(q.material===cityM||q.isCity)));KIT.ready=true;const go=()=>S.walk?setTimeout(go,500):KIT.set(tower.on);go()}).catch(e=>console.warn('kit:',e.message))}
 const pick=inst(sc,BOX,M('#fff')""")
 r("window.__t={tower,","window.__t={KIT,tower,")
-open(os.path.join(H,'orilla','index.html'),'w',encoding='utf-8',newline='').write(t); print('ok',len(t.encode()))
+open(os.path.join(H,'orilla','index_live.html' if LIVE else 'index.html'),'w',encoding='utf-8',newline='').write(t); print('ok',len(t.encode()))

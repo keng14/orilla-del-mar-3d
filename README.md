@@ -28,5 +28,6 @@ python -m http.server 8765 --bind 127.0.0.1 --directory orilla
 
 ```
 blender --background --factory-startup --python export_kit.py
-python make_trial.py
+python make_trial.py          # orilla/index.html = trial copy
+python make_trial.py --live   # orilla/index_live.html = real site (upload as index.html)
 ```
