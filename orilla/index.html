@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Orilla del Mar (ทดลองตึกใหม่)</title>
+<title>Orilla del Mar</title>
 <meta name="claude:search" content="Interactive condo showroom in Thai, English, Chinese and Russian for a 10-storey beachfront condominium concept, Orilla del Mar. Browse day, dusk, lobby, lounge and bedroom pictures, tap a floor on the building, tap a unit on the floor plan, see price and status, orbit a 3D model by the sea, and walk through each unit in first person, with optional webcam hand gestures. Prices and availability are samples. Also: unit selector, virtual tour, ผังชั้น เลือกห้อง เดินชมห้อง.">
 <meta name="theme-color" content="#ffffff"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/icon-192.png"><link rel="apple-touch-icon" href="img/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Orilla del Mar">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
@@ -53,8 +53,21 @@ i.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right
   <span class="logo" data-i="sea"></span><div><h1 data-t="name"></h1><small data-t="demo"></small></div>
   <button id="openList"></button>
   <button id="openHelp" data-t="help"></button>
-  <button id="lang"></button>
+  <button id="qualB" type="button" aria-haspopup="true" aria-expanded="false"><b>HD</b><span></span></button>
+<button id="lang"></button>
+<div id="qpop" role="dialog" hidden><h4 id="qpopT"></h4><div class="qrow"><button type="button" data-qv="auto"></button><button type="button" data-qv="low"></button><button type="button" data-qv="high"></button></div></div>
 </header>
+<style>
+#qualB{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 6px;border-radius:99px;background:var(--hot);color:#fff;font-size:14px;font-weight:700;box-shadow:0 2px 10px #0d162a40;white-space:nowrap}
+#qualB b{background:#fff;color:var(--hot);border-radius:99px;padding:3px 8px;font-size:12px;letter-spacing:.3px}
+#qualB[aria-expanded=true]{outline:3px solid #fff;outline-offset:-3px}
+#qpop{position:fixed;top:calc(var(--t) + 62px);right:var(--r);z-index:7;width:min(340px,calc(100vw - 24px));padding:16px;border-radius:20px;background:var(--bg);color:var(--ink);box-shadow:0 14px 50px #0d162a66;border:1px solid var(--line)}
+#qpop[hidden]{display:none}
+#qpop h4{margin:0 0 12px;font-size:16px}
+#qpop .qrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#qpop .qrow button{min-height:48px;border-radius:14px;background:var(--soft);color:var(--ink);font-size:15px;font-weight:600}
+#qpop .qrow button[aria-pressed=true]{background:var(--hot);color:#fff}
+</style>
 <style>
 body[data-mode=plan]{background:#f7f3ea}body[data-mode=plan] #view{visibility:hidden}
 #tabs{top:calc(var(--t) + 72px);left:var(--l);display:flex;padding:4px;gap:4px}#tabs button{background:none}#tabs button[aria-pressed=true]{background:var(--ink)}
@@ -74,7 +87,7 @@ body[data-mode=plan]{background:#f7f3ea}body[data-mode=plan] #view{visibility:hi
   <div class="row scroll" id="pics"></div><div class="row" id="hintRow"><p id="hint"></p><button id="picWalk" class="go" data-t="walk3"></button><button id="picGo"></button></div>
   <div class="row"><div class="row scroll" id="floors" style="flex:1"></div><button id="zoom"></button></div>
   <div class="row" id="lt2"><label id="lt"><span data-t="time"></span><input id="hour" class="hr" type="range" min="6" max="21" step=".25" value="17"><output class="hro"></output></label></div>
-  <div class="row scroll" id="spots"><button class="go" id="tour" data-i="play"><span data-t="tour"></span></button><button id="swap" hidden></button><button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof" data-t="roofW"></button></div>
+  <div class="row scroll" id="spots"><button class="go" id="tour" data-i="play"><span data-t="tour"></span></button><button data-pub="lobby" data-t="lobbyW"></button><button data-pub="roof" data-t="roofW"></button></div>
   <div class="row"><button id="dockBtn"></button><button id="statBtn" data-t="status"></button></div>
   <div class="row scroll" id="types"></div>
   <label id="lp"><span data-t="maxp"></span><input id="maxp" type="range" min="4" max="36" step=".5" value="36"><output id="maxpo"></output></label>
@@ -689,18 +702,20 @@ const tapMenu=()=>{if(MN.clean||touchy())setClean(!MN.clean)};addEventListener('
 $('#autoB').onclick=e=>{e.stopPropagation();S.auto=!S.auto;keep();$('#autoB').setAttribute('aria-pressed',S.auto);if(!S.auto)setClean(false)};
 const pickLang=sw=>{const e=$('#intro');e.className='hello';sw?e.dataset.sw=1:delete e.dataset.sw;$('#pick').hidden=false;$('#how').hidden=true;if(!e.open)e.showModal()};
 ui();pickLang(false);loadSheet();
+/* what the assistant (assist.js) may read and do */
+Object.assign(window.__app,{U,T,LOC,FY,SET,ITEMS,mil,num,pay,match,refresh,select,openWalk,leave,goPub,openCmp,openBook,startTour,stopTour,openPane,setClean,toast,ui,three:()=>scene3});
 
 /* showroom mode: after a quiet minute the tour plays on repeat; the first touch brings the start page back, cleared for the next visitor */
 const KI={wait:60,last:performance.now(),lock:null},alive=()=>{KI.last=performance.now()};
 const awake=async()=>{try{if(S.kiosk&&!document.hidden)KI.lock=await navigator.wakeLock?.request('screen')}catch{}};
 const setKiosk=on=>{S.kiosk=on;$('#kiosk').setAttribute('aria-pressed',on);if(on){awake();document.documentElement.requestFullscreen?.().catch(()=>{});$('#intro').close()}else{KI.lock?.release().catch(()=>{});KI.lock=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}alive();toast(t(on?'kioskOn':'kioskOff'))};
-const freshStart=()=>{stopTour();$$('dialog[open]').forEach(d=>d.close());if(S.walk)leave();for(const k in ITEMS)delete ITEMS[k];Object.assign(S,{mode:'persp',pic:'persp',fl:5,sel:null,panel:null,type:'all',av:false,max:PMAX,cmp:[],stat:false,dock:false,hour:17,month:2,floor:'oak',wall:'wht',furn:true,drape:0,savedOnly:false});S.fav.clear();keep();$('#maxp').value=PMAX;$('#toast').hidden=true;refresh();mark();pickLang(false)};
+const freshStart=()=>{window.__ask?.reset();stopTour();$$('dialog[open]').forEach(d=>d.close());if(S.walk)leave();for(const k in ITEMS)delete ITEMS[k];Object.assign(S,{mode:'persp',pic:'persp',fl:5,sel:null,panel:null,type:'all',av:false,max:PMAX,cmp:[],stat:false,dock:false,hour:17,month:2,floor:'oak',wall:'wht',furn:true,drape:0,savedOnly:false});S.fav.clear();keep();$('#maxp').value=PMAX;$('#toast').hidden=true;refresh();mark();pickLang(false)};
 const kioskTick=()=>{if(!S.kiosk||!scene3||document.hidden||document.body.classList.contains('tour')||performance.now()-KI.last<KI.wait*1000)return;$$('dialog[open]').forEach(d=>d.close());if(S.walk)leave();toast(t('touch'));startTour()};setInterval(kioskTick,1000);
 for(const k of['pointerdown','keydown','wheel'])addEventListener(k,e=>{alive();if(S.kiosk&&document.body.classList.contains('tour')){e.preventDefault();e.stopPropagation();KI.eat=performance.now();freshStart()}},{capture:true,passive:false});
 addEventListener('click',e=>{if(performance.now()-(KI.eat||-1e4)<400){e.preventDefault();e.stopPropagation()}},true);document.addEventListener('visibilitychange',()=>{alive();awake()});
 if(SET.kiosk||new URLSearchParams(location.search).has('kiosk')){S.kiosk=true;awake()}
 /* offline: the service worker keeps what has been seen; this button fetches everything, hand control included */
-const CACHE='orilla-1',FILES=['./','sound.js',...['music','waves','wind','water','birds','night'].map(k=>`snd/${k}.mp3`),'model/condo.json','model/condo-mesh.json','model/kit.json','model/kit-mesh.json','model/furn.json','model/furn-mesh.json','index.html','manifest.webmanifest','lib/three.min.js',...['persp','dusk','front','rear','lobby','lounge','bedroom'].flatMap(k=>[`img/${k}.webp`,`img/t-${k}.webp`,`img/m-${k}.webp`]),...['ground','roof','typ','f10'].map(k=>`img/${k}.webp`),'img/icon-180.png','img/icon-192.png','img/icon-512.png','hand/vision_bundle.mjs','hand/vision_wasm_internal.js','hand/vision_wasm_internal.wasm','hand/hand_landmarker.task'];
+const CACHE='orilla-1',FILES=['./','sound.js','assist.js',...['music','waves','wind','water','birds','night'].map(k=>`snd/${k}.mp3`),'model/condo.json','model/condo-mesh.json','model/kit.json','model/kit-mesh.json','model/furn.json','model/furn-mesh.json','index.html','manifest.webmanifest','lib/three.min.js',...['persp','dusk','front','rear','lobby','lounge','bedroom'].flatMap(k=>[`img/${k}.webp`,`img/t-${k}.webp`,`img/m-${k}.webp`]),...['ground','roof','typ','f10'].map(k=>`img/${k}.webp`),'img/icon-180.png','img/icon-192.png','img/icon-512.png','hand/vision_bundle.mjs','hand/vision_wasm_internal.js','hand/vision_wasm_internal.wasm','hand/hand_landmarker.task'];
 const keepAll=async()=>{const out=$('#keepOut'),b=$('#keep');b.disabled=true;try{if(!('serviceWorker' in navigator)||!window.caches)throw Error('no service worker');await navigator.serviceWorker.register('sw.js');const c=await caches.open(CACHE),l=[...FILES,...Object.values(SET.view),...Object.values(SET.pano).map(p=>[].concat(p)[0]).filter(p=>!/^blob:/.test(p))];let n=0;for(const f of l){const r=await fetch(f,{cache:'reload'});if(!r.ok)throw Error(f+' '+r.status);await c.put(f,r);out.textContent=`${t('keepRun')} ${Math.round(++n/l.length*100)}%`}navigator.storage?.persist?.();out.textContent=t('keepOk')}catch(e){console.warn('offline:',e.message);out.textContent=t('keepNo')}b.disabled=false};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
@@ -1586,5 +1601,20 @@ return{lift,sunHours,grab,haul,letGo,tidy,tilt,get tilting(){return TI.on},visit
 }
 </script>
 <script src="sound.js"></script>
+<script src="assist.js"></script>
+<script>
+/* Quick picture-quality switch in the top bar. It clicks the existing settings buttons, so the 3D code stays the same. */
+(() => { const B = document.getElementById('qualB'), P = document.getElementById('qpop'), N = { th: ['ความละเอียดภาพ 3D', 'อัตโนมัติ', 'ประหยัด', 'สูง'], en: ['3D picture quality', 'Auto', 'Saver', 'High'], zh: ['3D 画质', '自动', '省电', '高'], ru: ['Качество 3D', 'Авто', 'Экономия', 'Высокое'] }, K = { auto: 1, low: 2, high: 3 };
+const cur = () => window.__app?.S?.q || 'auto', lang = () => window.__app?.S?.lang || 'th';
+const paint = () => { const n = N[lang()] || N.en, q = cur(); B.querySelector('span').textContent = n[K[q]]; B.setAttribute('aria-label', n[0] + ': ' + n[K[q]]); B.title = n[0];
+  document.getElementById('qpopT').textContent = n[0]; P.querySelectorAll('[data-qv]').forEach((b, i) => { b.textContent = n[i + 1]; b.setAttribute('aria-pressed', b.dataset.qv === q) }) };
+const shut = () => { P.hidden = true; B.setAttribute('aria-expanded', 'false') };
+B.onclick = e => { e.stopPropagation(); const open = P.hidden; paint(); P.hidden = !open; B.setAttribute('aria-expanded', String(open)) };
+P.querySelectorAll('[data-qv]').forEach(b => b.onclick = e => { e.stopPropagation(); document.querySelector('[data-q="' + b.dataset.qv + '"]')?.click(); paint() });
+document.addEventListener('click', e => { if (!P.hidden && !P.contains(e.target) && e.target !== B) shut() });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !P.hidden) { shut(); B.focus() } });
+new MutationObserver(paint).observe(document.getElementById('lang'), { childList: true, characterData: true, subtree: true });
+paint(); setTimeout(paint, 800); })();
+</script>
 </body>
 </html>
