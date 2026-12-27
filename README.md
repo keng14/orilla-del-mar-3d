@@ -21,11 +21,11 @@ python -m http.server 8765 --bind 127.0.0.1 --directory orilla
 
 แล้วเปิด http://localhost:8765
 
-`orilla/hand/` (ไฟล์สำหรับ "ควบคุมด้วยมือ") ไม่ได้อยู่ในชุดนี้ ปุ่มนั้นจึงใช้ไม่ได้เมื่อเปิดบนเครื่อง
+`orilla/hand/` คือไฟล์สำหรับ "ควบคุมด้วยมือ" ต้องอยู่คู่กับหน้าเว็บ
 
 ## แก้หน้าเว็บทดลอง
 
-อย่าแก้ `orilla/index.html` ตรง ๆ ให้แก้ `make_trial.py` แล้วรัน ไฟล์นี้สร้างจาก `orilla/index_original.html`
+ตั้งแต่ 27 ธ.ค. 2026 ให้แก้ `orilla/index.html` และ `orilla/assist.js` ตรง ๆ **อย่ารัน `make_trial.py`** เพราะจะเขียนทับด้วยหน้าเก่าที่ไม่มีผู้ช่วย ปุ่ม HD และปุ่มแสดง/ซ่อนหน้า
 
 ```
 blender --background --factory-startup --python export_kit.py    # people, cars, buildings
