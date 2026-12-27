@@ -25,7 +25,7 @@ python -m http.server 8765 --bind 127.0.0.1 --directory orilla
 
 ## แก้หน้าเว็บทดลอง
 
-ตั้งแต่ 27 ธ.ค. 2026 ให้แก้ `orilla/index.html` และ `orilla/assist.js` ตรง ๆ **อย่ารัน `make_trial.py`** เพราะจะเขียนทับด้วยหน้าเก่าที่ไม่มีผู้ช่วย ปุ่ม HD และปุ่มแสดง/ซ่อนหน้า
+ตั้งแต่ 27 ธ.ค. 2026 ให้แก้ `orilla/index.html`, `orilla/assist.js` และ `orilla/real.js` (โหมดสมจริง) ตรง ๆ **อย่ารัน `make_trial.py`** เพราะจะเขียนทับด้วยหน้าเก่าที่ไม่มีผู้ช่วย ปุ่ม HD โหมดสมจริง และปุ่มแสดง/ซ่อนหน้า
 
 ```
 blender --background --factory-startup --python export_kit.py    # people, cars, buildings
