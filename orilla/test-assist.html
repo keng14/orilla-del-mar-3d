@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="th"><meta charset="utf-8"><meta name="robots" content="noindex"><title>ทดสอบผู้ช่วย</title>
+<style>body{font:15px/1.5 system-ui;margin:20px}iframe{width:400px;height:300px;border:1px solid #ccc}li.bad{color:#b3261e}</style>
+<h1 id="sum">กำลังทดสอบ…</h1><ol id="out"></ol><iframe src="index.html" title="web"></iframe>
+<script>
+/* Open this page after changing assist.js or info.js. It asks the rule-based assistant (no AI, no cost) and checks each answer.
+   Each line: language, question or a conversation, then a check. r = answer, a = window.__ask, U = homes, m = what is remembered. */
+const all = (r, U, f) => r.units?.length > 0 && r.units.every(i => f(U.find(u => u.id === i)));
+const says = x => r => x.test(r.text), topic = id => r => r.info && (r.src?.[0] === id), unknown = r => r.info && r.hand && !r.src, go = (d, ...ids) => r => r.go?.do === d && ids.every((x, i) => r.go.ids[i] === x);
+const C = [
+['th', 'อยากได้ห้องที่ไม่ค่อยโดนแดดบ่าย', (r, a, U) => all(r, U, u => u.vw !== 'sea')], ['th', 'ขอดูผังชั้น 5', r => r.go?.do === 'plan' && r.go.floor === 5], ['th', 'ห้องชั้นไหนเห็นวิวทะเลดีสุด', says(/ชั้น 10/)],
+['th', '2 ห้องนอน งบไม่เกิน 17 ล้าน', (r, a, U) => all(r, U, u => u.ty === '2B' && u.price <= 17e6)], ['th', 'เทียบ 702 กับ 501', go('compare', '702', '501')], ['th', 'ห้อง 702 โดนแดดไหม', r => r.units[0] === '702'], ['th', 'อยากดูสระว่ายน้ำ', go('roof')],
+['th', 'ชั้น 7 มีห้องว่างไหม', (r, a, U) => all(r, U, u => u.f === 7 && u.st === 'av')], ['th', 'ห้องไหนถูกสุด', (r, a, U) => U.find(u => u.id === r.units[0]).price === Math.min(...U.filter(u => u.st === 'av').map(u => u.price))],
+/* facts */
+['th', 'ค่าส่วนกลางเท่าไหร่', unknown], ['th', 'ส่วนกลางมีอะไรบ้าง', topic('facilities')], ['th', 'มีสระว่ายน้ำไหม', topic('facilities')], ['th', 'มีที่จอดรถกี่คัน', topic('parking')], ['th', 'เลี้ยงแมวได้ไหม', unknown], ['th', 'ห้อง 702 เลี้ยงหมาได้ไหม', unknown], ['th', 'หมายเลขห้อง 702', go('unit', '702')], ['th', 'ชาวต่างชาติซื้อได้ไหม', r => topic('foreign')(r) && /49%/.test(r.text)], ['th', 'ค่าโอนเท่าไหร่', r => topic('transfer')(r) && r.hand],
+['th', 'ลดราคาได้ไหม', unknown], ['th', 'ผ่อนดาวน์กี่งวด', unknown], ['th', 'เงินจองเท่าไหร่', unknown], ['th', 'โครงการสร้างเสร็จเมื่อไหร่', unknown], ['th', 'ปล่อยเช่าได้ผลตอบแทนเท่าไหร่', unknown], ['th', 'มีห้องแบบไหนบ้าง', topic('types')], ['th', 'โครงการนี้มีกี่ชั้น', topic('project')],
+['en', 'Can foreigners buy here?', topic('foreign')], ['en', 'What is the common fee?', unknown], ['en', 'are pets allowed', unknown], ['en', 'any discount?', unknown], ['en', 'show me a small home', r => !r.info], ['en', 'how far is the airport', topic('location')], ['zh', '外国人可以买吗', topic('foreign')], ['zh', '物业费多少', unknown], ['ru', 'Можно ли с собакой', unknown], ['ru', 'могут ли иностранцы купить', topic('foreign')],
+/* payments */
+['th', '702 ผ่อนเดือนละเท่าไหร่', r => r.units[0] === '702' && /\d{2},\d{3}/.test(r.text)], ['th', '702 ดาวน์ 30% ดอกเบี้ย 3.5% 25 ปี ขอตาราง', (r, a, U) => { const p = U.find(u => u.id === '702').price * .7, i = .035 / 12, m = p * i / (1 - (1 + i) ** -300); return r.rows.at(-1)[0] === 25 && r.rows.at(-1)[2] === 0 && r.text.includes(Math.round(m).toLocaleString('en')) && Math.abs(r.rows.at(-1)[1] - m * 300) < 1 }],
+['th', 'ผ่อนเดือนละ 30000 ได้ห้องไหนบ้าง', (r, a, U) => all(r, U, u => __app().pay(u.price) <= 30000)], ['en', '702 with 40% down over 20 years', r => /40%/.test(r.text) && /20 years/.test(r.text)],
+/* memory */
+['th', ['งบไม่เกิน 9 ล้าน', 'เอาวิวทะเล'], (r, a, U) => all(r, U, u => u.price <= 9e6 && u.vw === 'sea')], ['th', ['วิวทะเล งบ 9 ล้าน', 'เปลี่ยนเป็นงบ 17 ล้าน'], (r, a, U, m) => m.max === 17e6 && m.sea], ['th', ['วิวทะเล', 'ขอวิวเมืองดีกว่า'], (r, a, U, m) => m.city && !m.sea], ['th', ['งบ 9 ล้าน', 'เริ่มใหม่'], (r, a, U, m) => !m.max],
+['th', ['วิวทะเล งบ 9 ล้าน', '#', 'ห้องที่สอง ผ่อนเท่าไหร่'], (r, a) => r.units[0] === a.shown[1]], ['en', ['sea view under 9M', 'which is the cheapest?'], (r, a, U) => all(r, U, u => u.vw === 'sea' && u.price <= 9e6)], ['en', ['sea view under 9M', '#', 'compare these'], (r, a) => go('compare', ...a.shown)(r)],
+/* visits and handing over */
+['th', 'นัดชม 702 พรุ่งนี้ 13:00', (r, a) => r.go.do === 'book' && r.go.time === '13:00' && r.go.date > new Date().toLocaleDateString('sv')], ['th', 'นัดชม 702 วันเสาร์ บ่ายสาม', r => new Date(r.go.date + 'T12:00').getDay() === 6 && r.go.time === '15:00'], ['en', 'book 702 on Friday 10am', r => new Date(r.go.date + 'T12:00').getDay() === 5 && r.go.time === '10:00'], ['th', 'นัดชมห้อง 702', r => r.go.do === 'book' && !r.go.date],
+['th', ['งบ 9 ล้าน', 'ขอคุยกับเจ้าหน้าที่'], (r, a) => r.give && /9 ล้าน/.test(a.handMsg())], ['en', 'I want to talk to a real person', r => r.give], ['zh', '我想联系销售人员', r => r.give], ['ru', 'связаться с менеджером', r => r.give], ['th', 'วันนี้หวยออกอะไร', r => r.lost && r.hand],
+/* an AI answer with a made-up figure must be refused */
+['en', 'x', (r, a) => a.honest('Home 702 is 8.76 million baht.', '702|8760000') && !a.honest('I can offer 8.2 million.', '702|8760000') && !a.honest('You get a 5% discount.', 'floor 5|20%') && a.honest('ผ่อนราว 33,460 บาท', '"monthly_baht":33457')]
+];
+document.querySelector('iframe').onload = async e => { const w = e.target.contentWindow; for (let i = 0; !(w.__ask && w.__t) && i < 300; i++) await new Promise(r => setTimeout(r, 100)); window.__app = () => w.__app; const a = w.__ask, U = w.__app.U; let bad = 0;
+  for (const [l, q, ok] of C) { w.__app.S.lang = l; w.__app.S.sel = null; a.reset(); let r, pass = false, err = ''; try { for (const x of [].concat(q)) if (x === '#') a.shown = r.units; else r = a.local(x); pass = !!ok(r, a, U, a.mem) } catch (x) { err = x.message } if (!pass) bad++;
+    out.append(Object.assign(document.createElement('li'), { className: pass ? '' : 'bad', textContent: `${pass ? '✓' : '✗'} ${[].concat(q).filter(x => x !== '#').join(' → ')} : ${err || r.text} ${(r?.units || []).join(', ')}` })) }
+  sum.textContent = bad ? `ไม่ผ่าน ${bad} จาก ${C.length} ข้อ` : `ผ่านครบ ${C.length} ข้อ`; document.title = sum.textContent };
+</script></html>

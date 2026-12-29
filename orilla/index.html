@@ -622,7 +622,8 @@ const cmpBtn=()=>`<button data-cgo>${t('cmpGo')}</button>`;
 const csv=x=>{const o=[[]];let q=false,c='';for(let i=0;i<x.length;i++){const k=x[i];if(q){if(k==='"'){if(x[i+1]==='"'){c+='"';i++}else q=false}else c+=k}else if(k==='"')q=true;else if(k===','||k==='\n'){o.at(-1).push(c.trim());c='';if(k==='\n')o.push([])}else if(k!=='\r')c+=k}o.at(-1).push(c.trim());return o.filter(r=>r.some(Boolean))};
 const STW={av:/^(av|available|ว่าง)/i,rs:/^(rs|reserved|จอง)/i,sd:/^(sd|sold|ขาย)/i};
 const readSheet=x=>{const [h,...rows]=csv(x),at=n=>h.findIndex(k=>k.toLowerCase()===n),a=at('id'),b=at('price'),c=at('status');if(a<0||b<0&&c<0)throw Error('sheet needs the columns id, price, status');let n=0;for(const r of rows){const u=U.find(u=>u.id.toLowerCase()===(r[a]||'').toLowerCase());if(!u)continue;const raw=b<0?NaN:+(r[b]||'').replace(/[^\d.]/g,''),p=raw>0&&raw<1000?raw*1e6:raw,st=c<0?null:Object.keys(STW).find(k=>STW[k].test(r[c]||''));if(p>0){u.price=p;n++}if(st){u.st=st;n++}}return n};
-async function loadSheet(){if(!SET.sheet)return;try{const id=SET.sheet.match(/\/d\/(?!e\/)([\w-]+)/)?.[1],gid=SET.sheet.match(/gid=(\d+)/)?.[1],r=await fetch(id?`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${gid?'&gid='+gid:''}`:SET.sheet,{cache:'no-store'});if(!r.ok)throw Error(r.status);if(!readSheet(await r.text()))throw Error('no matching units');S.live=true;PMAX=Math.max(PMAX0,Math.ceil(Math.max(...U.map(u=>u.price))/1e6));S.max=PMAX;$('#maxp').max=$('#maxp').value=PMAX;refresh()}catch(e){console.warn('Google Sheet was not used:',e.message)}}
+const sheetUrl=tab=>{const id=SET.sheet.match(/\/d\/(?!e\/)([\w-]+)/)?.[1],gid=SET.sheet.match(/gid=(\d+)/)?.[1];return id?`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv${tab?'&headers=1&sheet='+tab:gid?'&gid='+gid:''}`:tab?'':SET.sheet};
+async function loadSheet(){if(!SET.sheet)return;try{const r=await fetch(sheetUrl(),{cache:'no-store'});if(!r.ok)throw Error(r.status);if(!readSheet(await r.text()))throw Error('no matching units');S.live=true;PMAX=Math.max(PMAX0,Math.ceil(Math.max(...U.map(u=>u.price))/1e6));S.max=PMAX;$('#maxp').max=$('#maxp').value=PMAX;refresh()}catch(e){console.warn('Google Sheet was not used:',e.message)}}
 const setTop=(top,i)=>{if(top)scene3?.tilt(false);if(top&&S.pano){S.pano=false;scene3?.pano(null);sunBack()}S.top=top;ui();mark();scene3?.view(i)};
 const refresh=()=>{ui();scene3?.paint()};
 const select=u=>{setClean(false);S.sel=u;S.fl=u.f;S.panel='unit';refresh();mark();$('#sheet>div').scrollTop=0;scene3?.focus(u)};
@@ -709,7 +710,7 @@ $('#autoB').onclick=e=>{e.stopPropagation();S.auto=!S.auto;keep();$('#autoB').se
 const pickLang=sw=>{const e=$('#intro');e.className='hello';sw?e.dataset.sw=1:delete e.dataset.sw;$('#pick').hidden=false;$('#how').hidden=true;if(!e.open)e.showModal()};
 ui();pickLang(false);loadSheet();
 /* what the assistant (assist.js) may read and do */
-Object.assign(window.__app,{U,T,LOC,FY,SET,ITEMS,mil,num,pay,match,refresh,select,openWalk,leave,goPub,openCmp,openBook,startTour,stopTour,openPane,setClean,toast,ui,three:()=>scene3});
+Object.assign(window.__app,{U,T,LOC,FY,SET,ITEMS,mil,num,pay,match,refresh,select,openWalk,leave,goPub,openCmp,openBook,startTour,stopTour,openPane,setClean,toast,ui,csv,sheetUrl,t,copy,LOC,three:()=>scene3});
 
 /* showroom mode: after a quiet minute the tour plays on repeat; the first touch brings the start page back, cleared for the next visitor */
 const KI={wait:60,last:performance.now(),lock:null},alive=()=>{KI.last=performance.now()};
@@ -721,7 +722,7 @@ for(const k of['pointerdown','keydown','wheel'])addEventListener(k,e=>{alive();i
 addEventListener('click',e=>{if(performance.now()-(KI.eat||-1e4)<400){e.preventDefault();e.stopPropagation()}},true);document.addEventListener('visibilitychange',()=>{alive();awake()});
 if(SET.kiosk||new URLSearchParams(location.search).has('kiosk')){S.kiosk=true;awake()}
 /* offline: the service worker keeps what has been seen; this button fetches everything, hand control included */
-const CACHE='orilla-1',FILES=['./','sound.js','assist.js','real.js',...['music','waves','wind','water','birds','night'].map(k=>`snd/${k}.mp3`),'model/condo.json','model/condo-mesh.json','model/kit.json','model/kit-mesh.json','model/furn.json','model/furn-mesh.json','index.html','manifest.webmanifest','lib/three.min.js',...['persp','dusk','front','rear','lobby','lounge','bedroom'].flatMap(k=>[`img/${k}.webp`,`img/t-${k}.webp`,`img/m-${k}.webp`]),...['ground','roof','typ','f10'].map(k=>`img/${k}.webp`),'img/icon-180.png','img/icon-192.png','img/icon-512.png','hand/vision_bundle.mjs','hand/vision_wasm_internal.js','hand/vision_wasm_internal.wasm','hand/hand_landmarker.task'];
+const CACHE='orilla-1',FILES=['./','sound.js','info.js','assist.js','real.js',...['music','waves','wind','water','birds','night'].map(k=>`snd/${k}.mp3`),'model/condo.json','model/condo-mesh.json','model/kit.json','model/kit-mesh.json','model/furn.json','model/furn-mesh.json','index.html','manifest.webmanifest','lib/three.min.js',...['persp','dusk','front','rear','lobby','lounge','bedroom'].flatMap(k=>[`img/${k}.webp`,`img/t-${k}.webp`,`img/m-${k}.webp`]),...['ground','roof','typ','f10'].map(k=>`img/${k}.webp`),'img/icon-180.png','img/icon-192.png','img/icon-512.png','hand/vision_bundle.mjs','hand/vision_wasm_internal.js','hand/vision_wasm_internal.wasm','hand/hand_landmarker.task'];
 const keepAll=async()=>{const out=$('#keepOut'),b=$('#keep');b.disabled=true;try{if(!('serviceWorker' in navigator)||!window.caches)throw Error('no service worker');await navigator.serviceWorker.register('sw.js');const c=await caches.open(CACHE),l=[...FILES,...Object.values(SET.view),...Object.values(SET.pano).map(p=>[].concat(p)[0]).filter(p=>!/^blob:/.test(p))];let n=0;for(const f of l){const r=await fetch(f,{cache:'reload'});if(!r.ok)throw Error(f+' '+r.status);await c.put(f,r);out.textContent=`${t('keepRun')} ${Math.round(++n/l.length*100)}%`}navigator.storage?.persist?.();out.textContent=t('keepOk')}catch(e){console.warn('offline:',e.message);out.textContent=t('keepNo')}b.disabled=false};
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
@@ -1607,6 +1608,7 @@ return{lift,sunHours,grab,haul,letGo,tidy,tilt,get tilting(){return TI.on},visit
 }
 </script>
 <script src="sound.js"></script>
+<script src="info.js"></script>
 <script src="assist.js"></script>
 <script src="real.js"></script>
 <script>
