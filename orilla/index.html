@@ -524,8 +524,10 @@ const BONES=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19
 /* the camera picture is drawn only while the visitor has asked for it, mirrored, behind the hand lines; every camera start begins with it off */
 const faceBox=as=>{const b=$('#camBox'),c=$('#dots'),h=HAND.face?Math.round(c.width/as):180;if(c.height!==h)c.height=h;b.style.setProperty('--as',as);b.classList.toggle('face',!!HAND.face);b.classList.toggle('tall',!!HAND.face&&as<1);return h};
 const setFace=on=>{HAND.face=on;HAND.seen=-1;const v=$('#cam');if(!on){const c=$('#dots');c.getContext('2d').clearRect(0,0,c.width,c.height)}faceBox(v.videoWidth/v.videoHeight||4/3);handUI()};
-function watch(now){const v=$('#cam'),c=$('#dots');if(!HAND.on||!HAND.lm||v.readyState<2||v.currentTime===HAND.seen)return;HAND.seen=v.currentTime;
- const r=HAND.lm.detectForVideo(v,now),as=v.videoWidth/v.videoHeight,hs=pinches(r.landmarks,r.handedness.map(h=>h[0].categoryName),as),g=c.getContext('2d'),W=c.width,H=faceBox(as);
+function watch(now){const v=$('#cam'),c=$('#dots');if(!HAND.on||!HAND.lm||v.readyState<2||now-(HAND.seen||0)<28)return;HAND.seen=now;
+ const r=HAND.lm.detectForVideo(v,now),as=v.videoWidth/v.videoHeight;
+ if(r.landmarks.length)HAND.none=0;else if(++HAND.none===120&&HAND.dl==='GPU'){HAND.dl='CPU';HAND.make('CPU').then(l=>{const o=HAND.lm;HAND.lm=l;o.close()}).catch(()=>{})}
+ const hs=pinches(r.landmarks,r.handedness.map(h=>h[0].categoryName),as),g=c.getContext('2d'),W=c.width,H=faceBox(as);
  g.clearRect(0,0,W,H);if(HAND.face){g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(v,0,0,W,H);g.restore()}g.lineCap=g.lineJoin='round';r.landmarks.forEach((h,i)=>{g.strokeStyle=Object.values(HAND.held)[i]?'#ff5c9a':'#8fe3ea';g.lineWidth=7;for(const b of BONES){g.beginPath();b.forEach((k,j)=>g[j?'lineTo':'moveTo']((1-h[k].x)*W,h[k].y*H));g.stroke()}g.fillStyle='#fff';for(const k of[4,8]){g.beginPath();g.arc((1-h[k].x)*W,h[k].y*H,7,0,7);g.fill()}});
  $('#camBox').classList.toggle('empty',!hs.length);drive(hs,as,now);pointer(hs.length>0)}
 const say=k=>{HAND.msg=k;$('#handMsg').textContent=k?t(k):''};
@@ -541,7 +543,7 @@ async function handOn(){const run=++HAND.run;HAND.on=true;HAND.msg='handAsk';han
   if(!HAND.lm){say('handLoad');const url=f=>new URL('hand/'+f,document.baseURI).href;
    const [{HandLandmarker:HL},res]=await Promise.all([import(url('vision_bundle.mjs')),fetch(url('hand_landmarker.task'))]);if(!res.ok)throw Error('model '+res.status);
    const buf=new Uint8Array(await res.arrayBuffer()),make=delegate=>HL.createFromOptions({wasmLoaderPath:url('vision_wasm_internal.js'),wasmBinaryPath:url('vision_wasm_internal.wasm')},{baseOptions:{modelAssetBuffer:buf.slice(),delegate},runningMode:'VIDEO',numHands:2});
-   const lm=await make('GPU').catch(()=>make('CPU'));if(HAND.lm)lm.close();else HAND.lm=lm}
+   HAND.make=make;const lm=await make('GPU').then(l=>(HAND.dl='GPU',l)).catch(()=>(HAND.dl='CPU',make('CPU')));if(HAND.lm)lm.close();else HAND.lm=lm}
   if(run===HAND.run)handUI()}
  catch(err){console.warn(err);if(run===HAND.run)handOff(['NotAllowedError','SecurityError'].includes(err.name)?'handNo':err.name==='NotFoundError'?'handNone':'handErr')}}
 document.addEventListener('visibilitychange',()=>document.hidden&&HAND.on&&handOff());
